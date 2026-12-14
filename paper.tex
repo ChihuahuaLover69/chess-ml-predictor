@@ -1,0 +1,219 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{float}
+
+% Course project - not a published ACM submission.
+% nonacm removes the ACM copyright/DOI/permission block.
+\setcopyright{none}
+\acmYear{2026}
+\copyrightyear{2026}
+
+% Use the "authoryear" citation style, and make sure citations are in [square brackets].
+\citestyle{acmnumeric}
+\setcitestyle{numbers,square}
+
+% A useful command for controlling the number of authors per row.
+% The default value of "authorsperrow" is 2.
+\settopmatter{authorsperrow=2}
+
+% end of preamble.
+
+\begin{document}
+
+% Title. 
+% If your title is long, consider \title[short title]{full title} - "short title" will be used for running heads.
+\title{Proyecto Final; Usando técnicas de machine learning para predecir ganador en partidas de ajedrez online}
+
+% Authors.
+\author{Enrique Luviano}
+\affiliation{%
+	\country{Mexico}
+	\department{Licenciatura de Tecnologías para la Información en Ciencias}
+	\institution{Escuela Nacional de Estudios Superiores Unidad Morelia}}
+\email{kikeluviano1810@gmail.com}
+
+
+
+% This command defines the author string for running heads.
+\renewcommand{\shortauthors}{Luviano}
+
+% abstract
+\begin{abstract}
+Este proyecto busca aplicar ténicas de machine learning vistas en la clase de Sistemas basados en conocimiento 2026 con el fin de entrenar modelos capaces de predecir un ganador de una partida de ajedrez. Dichos modelos serán entrenados con información adquirida de la plataforma Lichess, lo que significa que son partidas reales. Finalmente, se hará un ensamble de estos modelos para intentar maximizar su precisión.
+\end{abstract}
+\vspace{2pt}
+
+
+
+%CCS
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10010147.10010371.10010372</concept_id>
+<concept_desc>Computing methodologies~Rendering</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+<concept>
+<concept_id>10010147.10010371.10010372.10010374</concept_id>
+<concept_desc>Computing methodologies~Ray tracing</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+
+
+%keywords
+\keywords{Machine learning, chess, TICs, CS}
+
+
+
+% Processes all of the front-end information and starts the body of the work.
+\maketitle
+
+{\footnotesize \textit{Course project, 2026. Shared for portfolio purposes under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.}}
+
+\section{Introduction}
+A lo largo de la materia de métodos basados en el conocimiento se vio un catálogo de modelos de aprendizaje automático junto con numerosas técnicas para aprendizaje supervisado. Este trabajo busca aplicar dichos conocimientos, junto con un tema que haremos nuestro mejor esfuerzo por predecir.
+
+El panorama de la tarea propuesta es poco prometedor, tratar de predecir el color ganador de una partida de ajedrez sabiendo únicamente unas pocas condiciones iniciales, crea un gran margen de error, especialmente en partidas (que es este el caso) con jugadores intermedios/poco experimentados e incluso novatos, pues estos son los que tienden a ser más impredecibles, ya que en el ajedrez una sola mala jugada puede arruinar una partida que supuestamente "se debió ganar".
+
+Por esto mismo, creemos que es un objetivo apropiado para retarnos y demostrar los conocimientos adquiridos en la clase.
+
+\section{Datos}
+
+Como ya se mencionó, nuestro dataset consiste de registros de partidas de ajedrez obtenidos de una popular plataforma de ajedrez online, ya limpiados y procesados nuestros datos, las columnas que se eligieron para usar en los modelos fueron: rated\footnote{Las partidas que no son casuales premian al jugador ganador con rating para su cuenta, las páginas de ajedrez en linea se basan en el rating de cada jugador para elegir su oponente. Por otro lado, generalmente, restan rating al jugador perdedor}; boleano que indica si la partida es casual, turns; el número de turnos que tuvo el juego, winner; etiqueta a predecir. Puede ser blanco, negro ó empate, white\_rating; puntuación de la cuenta de las blancas, black\_rating; puntuación de la cuenta de las negras, opening\_name; el nombre de la apertura que se jugó (generalmente propuesta por las blancas y completada por las negras) y opening\_ply; para mi entender. Significa hasta qué turno se siguó la apertura de "libro". Finalmente, tras correr todo el análisis inicial, se añadió una variable derivada llamada "diferencia", esta viene de restar la puntución de cuenta las blancas menos la de las negras, esto con el fin de facilitarle al modelo identificar y comparar estas diferencias.
+
+\section{Exploración inicial de datos}
+
+Uno de los principales problemas a la hora de ver nuestros, era la existencia de muchos variables que no aportaban mucho para predecir las clases, por ejemplo; el index original de la partida en la plataforma de ajedrez online, obviamente esto es irrelevante para clasificar el ganador, pero responder esto no fue igual de facil para todas las columnas, pues muchas de ellas estaban en zonas de matices más grices, por ejemplo; tiempo de creación y final de la partida, medido en tiempo Unix, teóricamente se podría ver cuando empezó la partida y ver si esta superó los 10 minutos de tiempo que tienen generalmente todas las partidas de ajedrez para cada jugador mediante una variable de comparación, pero esto es muy rebuscado porque existen muchísimos matices que impiden que una partida termine exactamente en 10 ó 20 minutos, por otro lado la notación que provee el dataset se presta a que haya errores de exactitud. Por lo que ultimadamente se eliminaron esas dos columnas junto con otra llamada increment code, supuestamente esta indica cuantos segundos se les da a cada jugador despues de hacer un movimiento. Se tomaron bastante decisiones similares, pero sin duda una de las zonas más grices fue: nombre de la apertura\footnote{En el ajedrez, las aperturas son una serie de movimientos que se sigue al inicio de una partida, generalmente, las aperturas son propuestas por las blancas y las negras eligen cómo contestar. Existen cientos de estas si no es que millones contando las posibles respuestas.}. Particularmente, el problema es que habia aproximadamente 1477 diferentes aperturas y muchas de ellas eran simples variaciones de las 50 aperturas más famosas. Fuera de estos problemas, los datos más relevantes, siendo en este caso white rating y black rating, parecían normales.
+
+\section{Metodología}
+
+Inicialmente se consideró eliminar la columna de nombre de apertura, debido a que la mayoría de modelos no podrían aprovechar las implicaciones de cada una de las aperturas, pero tras ver los conteos de las 3 aperturas más populares. Se recosideró fuertemente la importancia de dicha columna pues la apertura más usada en la plataforma es la llamada Van't Kruijs Opening, esta apertura es muy antigüa y es popular entre jugadores novatos debido a que extremadamente pasiva y por esto mismo, se arriesga muy poco. La presencia de esta entrada significa que muy probablemente las blancas son jugadores muy novatos\footnote{Esta información fue corroborada en la siguiente fuente: https://www.chess.com/openings/Van-t-Kruijs-Opening-1...e5}. Ultimadamente, se dejaron todas las aperturas con más de 50 apariciones en el dataset y las que no cumplían con esto se cambiaron por la etiqueta: "apertura que no conocen ni en su casa".
+
+Con el fin de que los modelos de clasificación pudieran comparar las diferencias en rating, se añadió una nueva variable que viene de restarle el rating de las blancas al de la cuenta de las negras. Esto marcó una diferencia pequeña pero consistente en la precisión del desempeño de los modelos de predicción.
+
+Un dilema importante a la hora de plantear la clase objetivo fue la existencia de aproximadamente 1000 casos de empate que representaba alrededor del 6\% de todos los datos. Esta decisión fue dura de tomar, pues resta utilidad a nuestros modelos, pero tras eliminar el caso de empate del dataset la precisión de modelos cómo Naive Bayes subió dramaticamente de 20\% a 60\%, también el árbol clasificador subió en su scoring un 10\%, ahora valiendo 73\%. Técnicamente buscamos un modelo que pueda predecir un ganador, incluso si tuvieramos un modelo que nunca falla, siempre habría un 6\% de error. En ese caso, estamos sacrificando una clase con el fin de subir mucho la precisión de las demás clases. Esta decisión cobra mucho más sentido si tenemos en cuenta que de todas maneras todos los modelos eran pésimos para identificar empates.
+
+Esta decisión permitió demás que se pudiera usar la columna "victory\_status". Previamente, casi todos los modelos identificaban los empate con un 100\% de precisión, pues la columna de status de victoria indicaba explícitamente si una partida terminó en empate, por lo que se eliminó para evitar redundancia. Ahora que sabemos que vamos a excluir todas las filas que tengan un empate, esto nos permite incluir estatus de victoria de nuevo. Tras esta implementación, hubo una diminuta mejora de resultados.
+
+\section{Experimentos y resultados}
+Tras experimentar con diferentes parámetros y columnas, estas son las columnas que presentaron un mejor resultado:
+\begin{itemize}
+	\item rated: Booleano que indica si el resultado de la partida afectará el rating de los participantes.
+	\item turns: Entero que indica el número de turnos que tuvo una partida.
+	\item black/white rating: Entero que representa el rating de una cuenta, todas las cuentas comienzan con 1000 de rating y este número subira o bajará dependiendo si se ganan partidas del tipo rated: True.
+	\item opening\_name: String con el nombre de la apertura jugada, son detectadas automáticamente y hay miles de estas
+	\item opening\_ply: Entero que indica hasta qué turno se suguió lo indicado por la apertura
+	\item diferencia: Variable compuesta de restarle el rating del usuario que juega negras al que juega blancas.
+	\item victory\_status: String que indica cómo terminó la partida. (Terminó por jaquemate, tiempo ó rendición)
+\end{itemize}
+Los modelos considerados para esta tarea fueron: KNN, Naive Bayes, Árboles de decisión y Regresión lineal.
+
+Considerando todos los cambios y decisiones mencionados, los modelos se desempeñaron de la siguiente manera bajo validación cruzada dividida en 5 folds con el conjunto de entrenamiento:
+
+k-Vecinos más cercanos:
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figs/knn.png}
+\end{figure}
+
+Naive Bayes:
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figs/nb.png}
+\end{figure}
+\newpage
+Árboles de decisión:
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figs/dtc.png}
+\end{figure}
+
+Regresión Lineal:
+
+\begin{figure}[htbp]
+	
+	\includegraphics[width=0.9\columnwidth]{figs/lr.png}
+\end{figure}
+
+Además, se eligieron a los 3 modelos que tuvieron mejor desempeño y se usaron en un ensamble de votación:
+
+\begin{figure}[htbp]
+	
+	\includegraphics[width=0.9\columnwidth]{figs/ensemble.png}
+\end{figure}
+
+\subsection{Pruebas finales}
+Finalmente, con el conjunto de prueba se obtuvieron los siguientes resultados:
+
+\begin{itemize}
+	\item KNN Accuracy: 0.6431187859759289
+	\item NB Accuracy: 0.6015175300889587
+	\item DTC Accuracy: 0.7203035060177917
+	\item LR Accuracy: 0.6473050758765044
+	\item Ensamble Accuracy: 0.7056514913657771
+	
+\end{itemize}
+
+
+
+\section{Análisis}
+
+Salta a la vista que los árboles de decisión tienen un mejor desempeño que el ensamble, aclarar además, que se hicieron varias pruebas con parámetros ligeramente diferentes y esta observación parece ser consistente.
+
+La explicación que viene a la mente es que sencillamente, los árboles de decisión son capaces de adaptarse mejor a la amplia variedad de factores que pueden influir en una partida, y no sólo eso, sino que tambien considera cómo interpretar diferente a ciertos datos dependiendo de otros. Por ejemplo; cómo se explicó anteriormente, la apertura Van't Kruijs Opening es común en jugadores que no saben muy bien cómo desarrollar sus piezas, es decir, jugadores novatos. El Árbol fue capaz de detectar esto, y sin embargo fue más allá, por lo que primero pregunta si se está usando dicha apertura, si es así, luego pregunta por el rating de uno de los jugadores, si este pasa de cierto umbral, probablemente se trate de un jugador de blancas que sí sabe lo que hace y está buscando sacar a su rival de su zona de comfort, aparentemente, usar aperturas poco conocidas con el fin de confundir al rival parece ser común en jugadores intermedios y avanzados, por lo que fue una buena idea hacer una misma clase para todas las aperturas que son poco conocidas.
+
+Lamentablemente, la alta complejidad de dicho modelo lo hace visiblemente doloroso de representar:
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.9\columnwidth]{figs/sample_plot.png}
+\end{figure}
+
+\section{Conclusiones}
+
+Ultimadamente, desde un inicio se suponía una relativamente baja accuracy en los resultados debido a la gran cantidad de factores que pueden influir en una partida y, sobre todo, que una partida que tenía todo para ganarse o perderse, siempre puede cambiar en los últimos turnos debido a errores humanos, es esto la naturaleza del ajedrez y dentro de este margen se puede concluir que con las herramientas conocidas, la mejor manera de aproximarse a este problema es mediante árboles.
+
+Finalmente, sabiendo que desde un inicio hacer un modelo de predicción para este tema párticular presentaba una dificultad considerable, se considera que los resultados obtenidos fueron lo suficientemente no-triviales para justificar el trabajo.
+
+\section{Registro de uso de LLMs}
+
+Se hizo un esfuerzo por mantener el uso de LLMs dentro de un margen razonable; en su mayoría de casos, de usó como una herramienta que ahorra tiempo googleando cosas, en vez de un "agente que piensa por mí". Las siguientes ligas contienen los chats consultados para facilitar este trabajo, el primero es referente a preguntas de sklearn, el segundo se usó para preguntas de cultura general y redacción, el último se utilizó cómo soporte para latex.
+
+Cómo ya se mencionó, el papel de la IA se trato de mantener a raya en este trabajo a excepción de un caso particular (véase el primer enlace en el primer mensaje), dónde ayudó a identificar un target leakage que ocurría en la columna victory\_status y se abordó en este trabajo:
+
+https://chatgpt.com/share/6a232949-cd54-83e8-8d5f-273faaa523b0
+\newline
+https://chatgpt.com/share/6a232938-0344-83e8-ad6a-2f17cf824f06
+\newline
+https://chatgpt.com/share/6a232957-015c-83e8-846b-2426f70cd50c
+
+
+\begin{thebibliography}{9}
+	
+	\bibitem{kaggle}
+	DataSnaek.
+	\textit{Chess Games Dataset}.
+	Disponible en:
+	\url{https://www.kaggle.com/datasets/datasnaek/chess}
+	(consultado el 2 de junio de 2026).
+	
+	\bibitem{latex}
+	Manual de LaTeX.
+	\textit{Figuras en LaTeX}.
+	Disponible en:
+	\url{https://manualdelatex.com/tutoriales/figuras}
+	(consultado el 3 de junio de 2026).
+	
+	\bibitem{sklearn}
+	Scikit-learn Developers.
+	\textit{sklearn.ensemble: Ensemble Methods}.
+	Disponible en:
+	\url{https://scikit-learn.org/stable/api/sklearn.ensemble.html}
+	(consultado el 4 de junio de 2026).
+	
+\end{thebibliography}
+\end{document}
